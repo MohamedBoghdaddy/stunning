@@ -67,16 +67,21 @@ components/
   PromptComposer.tsx             textarea + length counter
   IntegrationSelector.tsx        renders chips, "N selected" summary
   IntegrationChip.tsx            single toggle, aria-pressed, keyboard operable, per-integration color
-  ResponseArea.tsx               idle / loading / success / error states, copy-to-clipboard
+  ResponseArea.tsx               idle / loading / success / error states, copy-to-clipboard, "Why AI chose this"
 
 lib/
   integrations.ts                allowlist: id, label, blurb (single source of truth)
   validation.ts                  validatePrompt, validateIntegrationIds
   systemPrompt.ts                buildSystemPrompt(validatedIds) — pure, unit-tested
   gemini.ts                      server-only Gemini client: timeout, error normalization, missing-key handling
+  trace.ts                       parseModelOutput — validates the model's self-reported decision trace
 ```
 
-Data flow: UI selection → POST `/api/generate` with `{ prompt, integrations: string[] }` → server validates the prompt and intersects `integrations` against the trusted allowlist (unknown ids reject the whole request with `400`) → `buildSystemPrompt` constructs the system prompt server-side from the validated ids only → Gemini is called with that system prompt → a small fixed response shape (`{ ok, text | error, requestId }`) goes back to the client, never the raw provider payload.
+Data flow: UI selection → POST `/api/generate` with `{ prompt, integrations: string[] }` → server validates the prompt and intersects `integrations` against the trusted allowlist (unknown ids reject the whole request with `400`) → `buildSystemPrompt` constructs the system prompt server-side from the validated ids only → Gemini is called once with that system prompt, requesting a structured JSON reply (`{ result, trace }`) via `responseSchema` → `parseModelOutput` validates the shape, falling back to plain text if it's malformed → a small fixed response shape (`{ ok, text, trace | error, requestId }`) goes back to the client, never the raw provider payload.
+
+### AI Decision Trace
+
+Each response can include a `trace`: the model's own short account of what it understood (audience/goal/tone) and 2–4 key decisions with a one-sentence reason each — requested via `responseSchema` in the same Gemini call, not a second request. It's rendered as a collapsed "Why AI chose this" section in [`components/ResponseArea.tsx`](components/ResponseArea.tsx) (native `<details>`, no extra JS or dependency). The schema only allows short structured fields, so there's no path for the model to leak raw chain-of-thought into it; `parseModelOutput` ([`lib/trace.ts`](lib/trace.ts)) additionally drops the trace (keeping the main result) if the shape doesn't validate — malformed trace data degrades gracefully instead of breaking the response.
 
 See [`DECISIONS.md`](DECISIONS.md) for what was prioritized, left out, and the biggest production risk, and [`TECH.md`](TECH.md) for the technology write-up.
 
@@ -103,3 +108,4 @@ See [`DECISIONS.md`](DECISIONS.md) for what was prioritized, left out, and the b
 | AI keys stay server-side | `GEMINI_API_KEY` read only in [`lib/gemini.ts`](lib/gemini.ts), never referenced in `components/` or sent to the client |
 | Dev-only system-prompt verification | [`app/api/dev/system-prompt/route.ts`](app/api/dev/system-prompt/route.ts), 404s when `NODE_ENV=production` |
 | Automated tests: 0/1/many integrations, invalid integration, names present in system prompt, allowlist cannot be overridden | [`lib/systemPrompt.test.ts`](lib/systemPrompt.test.ts), [`lib/validation.test.ts`](lib/validation.test.ts), [`app/api/generate/route.test.ts`](app/api/generate/route.test.ts) |
+| *(added feature, beyond the original brief)* AI Decision Trace — "Why AI chose this" | [`lib/trace.ts`](lib/trace.ts), [`components/ResponseArea.tsx`](components/ResponseArea.tsx); tested in [`lib/trace.test.ts`](lib/trace.test.ts) |

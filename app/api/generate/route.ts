@@ -54,5 +54,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({ ok: true, text: result.text, requestId });
+  return NextResponse.json({
+    ok: true,
+    text: result.text,
+    trace: result.trace,
+    requestId,
+  });
 }

@@ -8,6 +8,9 @@ export function buildSystemPrompt(selectedIntegrationIds: string[]): string {
   const lines: string[] = [
     "You are an assistant helping a user plan and build a software application from a short description.",
     "Respond with a concrete, actionable plan: suggested architecture, key screens or endpoints, and next steps.",
+    "Also report your interpretation: the audience, goal, and tone you inferred, each in a few words.",
+    "Also report 2 to 4 key decisions behind your plan, each as a short label plus a one-sentence reason.",
+    "These summaries must stay short and user-facing — never include step-by-step reasoning or internal chain-of-thought.",
   ];
 
   const integrations = selectedIntegrationIds

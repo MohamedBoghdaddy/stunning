@@ -4,12 +4,14 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import { PromptComposer } from "./PromptComposer";
 import { IntegrationSelector } from "./IntegrationSelector";
 import { ResponseArea, type ResponseStatus } from "./ResponseArea";
+import type { Trace } from "@/lib/trace";
 
 const CLIENT_TIMEOUT_MS = 50_000;
 
 interface GenerateResponse {
   ok: boolean;
   text?: string;
+  trace?: Trace | null;
   error?: string;
   requestId?: string;
 }
@@ -27,6 +29,7 @@ export function BuilderForm() {
   const [selected, setSelected] = useState<string[]>([]);
   const [status, setStatus] = useState<ResponseStatus>("idle");
   const [responseText, setResponseText] = useState("");
+  const [trace, setTrace] = useState<Trace | null>(null);
   const [errorText, setErrorText] = useState("");
   const abortRef = useRef<AbortController | null>(null);
 
@@ -65,6 +68,7 @@ export function BuilderForm() {
       }
 
       setResponseText(data.text);
+      setTrace(data.trace ?? null);
       setStatus("success");
     } catch (err) {
       const aborted = err instanceof DOMException && err.name === "AbortError";
@@ -131,6 +135,7 @@ export function BuilderForm() {
       <ResponseArea
         status={status}
         text={responseText}
+        trace={trace}
         error={errorText}
         onRetry={submit}
       />

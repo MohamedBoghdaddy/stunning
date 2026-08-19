@@ -29,7 +29,34 @@ function lastSystemPromptCall(): { systemPrompt: string } {
 describe("POST /api/generate — integration to system-prompt traceability", () => {
   beforeEach(() => {
     generateWithGeminiMock.mockReset();
-    generateWithGeminiMock.mockResolvedValue({ ok: true, text: "mock plan" });
+    generateWithGeminiMock.mockResolvedValue({ ok: true, text: "mock plan", trace: null });
+  });
+
+  it("returns the decision trace to the client when the model provides one", async () => {
+    const trace = {
+      input: "Build a shop",
+      interpretation: { audience: "Shoppers", goal: "Checkout", tone: "Friendly" },
+      decisions: [{ decision: "Use big CTA", reason: "Improves conversion." }],
+    };
+    generateWithGeminiMock.mockResolvedValueOnce({ ok: true, text: "mock plan", trace });
+
+    const res = await POST(
+      makeRequest({ prompt: "Build a shop", integrations: [] }),
+    );
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.trace).toEqual(trace);
+  });
+
+  it("omits trace cleanly when the model didn't provide one", async () => {
+    const res = await POST(
+      makeRequest({ prompt: "Build a shop", integrations: [] }),
+    );
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.trace).toBeNull();
   });
 
   it("1. succeeds with no integrations selected and says so in the system prompt sent to the model", async () => {

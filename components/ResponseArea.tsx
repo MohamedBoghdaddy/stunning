@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import type { Trace } from "@/lib/trace";
 
 export type ResponseStatus = "idle" | "loading" | "success" | "error";
 
 interface ResponseAreaProps {
   status: ResponseStatus;
   text?: string;
+  trace?: Trace | null;
   error?: string;
   onRetry?: () => void;
 }
@@ -25,6 +27,77 @@ function ResponseIcon() {
     <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
       <path d="M10 2l1.6 4.9L16.5 8.5l-4.9 1.6L10 15l-1.6-4.9L3.5 8.5l4.9-1.6L10 2z" />
     </svg>
+  );
+}
+
+function InsightIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-4 w-4" aria-hidden="true">
+      <circle cx="10" cy="8" r="5" />
+      <path d="M8 17h4M9 14v3M11 14v3" />
+    </svg>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
+      aria-hidden="true"
+    >
+      <path d="M5 7.5l5 5 5-5" />
+    </svg>
+  );
+}
+
+/** Collapsible "Why AI chose this" section — interpretation + key decisions only, no raw model reasoning. */
+function DecisionTrace({ trace }: { trace: Trace }) {
+  return (
+    <details className="group mt-6 border-t border-outline-variant/30 pt-4">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-on-surface marker:hidden">
+        <InsightIcon />
+        Why AI chose this
+        <ChevronIcon />
+      </summary>
+      <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="space-y-2">
+          <h4 className="font-label-md text-label-md uppercase tracking-wider text-primary">
+            What AI understood
+          </h4>
+          <ul className="space-y-1.5 text-sm text-on-surface">
+            <li>
+              <span className="text-on-surface-variant">Audience:</span>{" "}
+              {trace.interpretation.audience}
+            </li>
+            <li>
+              <span className="text-on-surface-variant">Goal:</span>{" "}
+              {trace.interpretation.goal}
+            </li>
+            <li>
+              <span className="text-on-surface-variant">Tone:</span>{" "}
+              {trace.interpretation.tone}
+            </li>
+          </ul>
+        </div>
+        <div className="space-y-3">
+          <h4 className="font-label-md text-label-md uppercase tracking-wider text-secondary">
+            Key decisions
+          </h4>
+          {trace.decisions.map((item) => (
+            <div key={item.decision}>
+              <p className="text-sm font-medium text-on-surface">{item.decision}</p>
+              <p className="font-caption text-caption text-on-surface-variant">
+                {item.reason}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </details>
   );
 }
 
@@ -54,7 +127,7 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-export function ResponseArea({ status, text, error, onRetry }: ResponseAreaProps) {
+export function ResponseArea({ status, text, trace, error, onRetry }: ResponseAreaProps) {
   if (status === "idle") {
     return (
       <div className="rounded-xl border border-dashed border-outline-variant/50 bg-surface-container/40 px-6 py-10 text-center text-sm text-on-surface-variant/70">
@@ -117,6 +190,7 @@ export function ResponseArea({ status, text, error, onRetry }: ResponseAreaProps
       <p className="whitespace-pre-wrap text-sm leading-relaxed text-on-surface-variant">
         {text}
       </p>
+      {trace && <DecisionTrace trace={trace} />}
     </div>
   );
 }
